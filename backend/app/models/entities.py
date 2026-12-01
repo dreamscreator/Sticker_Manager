@@ -163,6 +163,7 @@ class StickerCategory(Base):
     source: Mapped[str] = mapped_column(String(16), default="manual", nullable=False)  # manual | ai_accepted | ai_suggested
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     sticker: Mapped[Sticker] = relationship(back_populates="category_links")

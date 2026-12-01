@@ -51,6 +51,16 @@ export class AppComponent implements OnInit, OnDestroy {
   i18n = inject(I18nService);
 
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('stickerGrid') stickerGrid?: ElementRef<HTMLElement>;
+
+  // Marquee (Ctrl + drag) selection state
+  marqueeActive = signal(false);
+  marqueeRect = signal<{ x: number; y: number; w: number; h: number } | null>(null);
+  private marqueeStart: { x: number; y: number } | null = null;
+  private marqueeBaseSelection = new Set<string>();
+  private marqueeDidDrag = false;
+  draggedStickerId = signal<string | null>(null);
+  dragOverStickerId = signal<string | null>(null);
 
   // Navigation & Theme
   activeSection = signal<NavSection>('all');
@@ -172,6 +182,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.activeSection.set(sec);
     this.activeCategoryId.set(null);
     this.activePackId.set(null);
+    if (this.sortBy() === 'category_order') this.sortBy.set('imported_at');
     this.page.set(1);
     this.selectedIds.set(new Set());
     if (sec !== 'duplicates' && sec !== 'packs' && sec !== 'settings') {
@@ -183,6 +194,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.activeSection.set('all');
     this.activeCategoryId.set(catId);
     this.activePackId.set(null);
+    this.sortBy.set('category_order');
     this.page.set(1);
     this.loadStickers();
   }
@@ -191,6 +203,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.activeSection.set('all');
     this.activeCategoryId.set(null);
     this.activePackId.set(packId);
+    if (this.sortBy() === 'category_order') this.sortBy.set('imported_at');
     this.page.set(1);
     this.loadStickers();
   }
@@ -263,6 +276,10 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   onStickerClick(sticker: Sticker, index: number, ev: MouseEvent) {
+    if (this.marqueeDidDrag) {
+      this.marqueeDidDrag = false;
+      return;
+    }
     const next = new Set(this.selectedIds());
     if (ev.shiftKey && this.lastClickedIndex() !== null) {
       const start = Math.min(this.lastClickedIndex()!, index);
@@ -281,6 +298,63 @@ export class AppComponent implements OnInit, OnDestroy {
     this.selectedIds.set(next);
     this.lastClickedIndex.set(index);
     this.syncInspectorInputs();
+  }
+
+  onGridMouseDown(ev: MouseEvent) {
+    if (ev.button !== 0 || !(ev.ctrlKey || ev.metaKey)) return;
+    ev.preventDefault();
+    this.marqueeActive.set(true);
+    this.marqueeDidDrag = false;
+    this.marqueeStart = { x: ev.clientX, y: ev.clientY };
+    this.marqueeBaseSelection = new Set(this.selectedIds());
+    this.marqueeRect.set({ x: ev.clientX, y: ev.clientY, w: 0, h: 0 });
+  }
+
+  @HostListener('window:mousemove', ['$event'])
+  onWindowMouseMove(ev: MouseEvent) {
+    if (!this.marqueeActive() || !this.marqueeStart) return;
+    const dx = ev.clientX - this.marqueeStart.x;
+    const dy = ev.clientY - this.marqueeStart.y;
+    if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+      this.marqueeDidDrag = true;
+    }
+    if (!this.marqueeDidDrag) return;
+
+    const left = Math.min(this.marqueeStart.x, ev.clientX);
+    const top = Math.min(this.marqueeStart.y, ev.clientY);
+    const width = Math.abs(dx);
+    const height = Math.abs(dy);
+    this.marqueeRect.set({ x: left, y: top, w: width, h: height });
+
+    const gridEl = this.stickerGrid?.nativeElement;
+    if (!gridEl) return;
+    const right = left + width;
+    const bottom = top + height;
+    const next = new Set(this.marqueeBaseSelection);
+
+    const cards = gridEl.querySelectorAll<HTMLElement>('[data-sticker-id]');
+    cards.forEach((card) => {
+      const sid = card.dataset['stickerId'];
+      if (!sid) return;
+      const r = card.getBoundingClientRect();
+      const intersects = !(r.right < left || r.left > right || r.bottom < top || r.top > bottom);
+      if (intersects) {
+        next.add(sid);
+      }
+    });
+    this.selectedIds.set(next);
+  }
+
+  @HostListener('window:mouseup')
+  onWindowMouseUp() {
+    if (!this.marqueeActive()) return;
+    this.marqueeActive.set(false);
+    this.marqueeRect.set(null);
+    this.marqueeStart = null;
+    if (this.marqueeDidDrag) {
+      this.syncInspectorInputs();
+      setTimeout(() => (this.marqueeDidDrag = false), 50);
+    }
   }
 
   toggleCheck(stickerId: string, ev: Event) {
@@ -495,7 +569,43 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   onStickerDragStart(ev: DragEvent, sticker: Sticker) {
+    this.draggedStickerId.set(sticker.id);
     ev.dataTransfer?.setData('text/sticker-id', sticker.id);
+  }
+
+  onStickerDragEnd() {
+    this.draggedStickerId.set(null);
+    this.dragOverStickerId.set(null);
+  }
+
+  onStickerDragOverCard(ev: DragEvent, targetSticker: Sticker) {
+    if (!this.activeCategoryId() || !this.draggedStickerId() || this.draggedStickerId() === targetSticker.id) {
+      return;
+    }
+    ev.preventDefault();
+    this.dragOverStickerId.set(targetSticker.id);
+  }
+
+  onStickerDropOnCard(ev: DragEvent, targetIndex: number) {
+    const catId = this.activeCategoryId();
+    const draggedId = this.draggedStickerId() || ev.dataTransfer?.getData('text/sticker-id');
+    this.draggedStickerId.set(null);
+    this.dragOverStickerId.set(null);
+    if (!catId || !draggedId) return;
+
+    ev.preventDefault();
+    ev.stopPropagation();
+
+    const list = [...this.stickers()];
+    const fromIndex = list.findIndex((s) => s.id === draggedId);
+    if (fromIndex === -1 || fromIndex === targetIndex) return;
+
+    const [moved] = list.splice(fromIndex, 1);
+    list.splice(targetIndex, 0, moved);
+    this.stickers.set(list);
+    this.sortBy.set('category_order');
+
+    this.api.reorderCategoryStickers(catId, list.map((s) => s.id)).subscribe();
   }
 
   gridColsClass(): string {

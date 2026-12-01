@@ -105,11 +105,14 @@ def list_stickers(
         q = q.join(DuplicateGroupItem, DuplicateGroupItem.sticker_id == Sticker.id)
 
     total = q.count()
-    sort_col = getattr(Sticker, sort_by, Sticker.imported_at)
-    order_fn = asc if sort_dir.lower() == "asc" else desc
+    if category_id and sort_by == "category_order":
+        q = q.order_by(StickerCategory.position.asc(), StickerCategory.created_at.asc())
+    else:
+        sort_col = getattr(Sticker, sort_by, Sticker.imported_at)
+        order_fn = asc if sort_dir.lower() == "asc" else desc
+        q = q.order_by(order_fn(sort_col))
     items = (
-        q.order_by(order_fn(sort_col))
-        .offset((page - 1) * page_size)
+        q.offset((page - 1) * page_size)
         .limit(page_size)
         .all()
     )

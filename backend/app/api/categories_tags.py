@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -159,6 +160,42 @@ def merge_categories(req: CategoryMergeRequest, db: Session = Depends(get_db)):
     db.delete(src)
     db.commit()
     return {"merged": True, "target_id": dst.id}
+
+
+class CategoryReorderRequest(BaseModel):
+    sticker_ids: list[str]
+
+
+@router.post("/api/categories/{category_id}/reorder")
+def reorder_category_stickers(category_id: str, req: CategoryReorderRequest, db: Session = Depends(get_db)):
+    cat = db.query(Category).filter(Category.id == category_id).first()
+    if not cat:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
+
+    links = (
+        db.query(StickerCategory)
+        .filter(StickerCategory.category_id == category_id)
+        .order_by(StickerCategory.position.asc(), StickerCategory.created_at.asc())
+        .all()
+    )
+    by_sid = {l.sticker_id: l for l in links}
+
+    pos = 0
+    seen: set[str] = set()
+    for sid in req.sticker_ids:
+        link = by_sid.get(sid)
+        if link and sid not in seen:
+            link.position = pos
+            pos += 1
+            seen.add(sid)
+
+    for link in links:
+        if link.sticker_id not in seen:
+            link.position = pos
+            pos += 1
+
+    db.commit()
+    return {"reordered": True, "count": pos}
 
 
 @router.get("/api/tags", response_model=list[TagResponse])

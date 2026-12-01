@@ -85,6 +85,7 @@ def auto_split_category_into_packs(
         db.query(StickerCategory)
         .join(Sticker, Sticker.id == StickerCategory.sticker_id)
         .filter(StickerCategory.category_id == category_id, Sticker.is_deleted.is_(False))
+        .order_by(StickerCategory.position.asc(), StickerCategory.created_at.asc())
         .all()
     )
     stickers = [l.sticker for l in links]

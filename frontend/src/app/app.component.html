@@ -213,6 +213,9 @@
               </select>
 
               <select [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event); loadStickers()" class="px-2.5 py-1.5 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface)]">
+                @if (activeCategoryId()) {
+                  <option value="category_order">Orden en categoría (WhatsApp)</option>
+                }
                 <option value="imported_at">Fecha de importación</option>
                 <option value="original_name">Nombre</option>
                 <option value="file_size">Tamaño</option>
@@ -261,18 +264,32 @@
           }
 
           <!-- Sticker Grid -->
+          @if (activeCategoryId() && stickers().length > 1) {
+            <div class="text-xs text-[var(--sm-text-muted)] bg-[var(--sm-surface)] border border-[var(--sm-border)] rounded-lg px-3 py-1.5 flex items-center justify-between">
+              <span>↕️ Arrastra cualquier sticker sobre otro para definir el orden exacto de exportación a WhatsApp.</span>
+            </div>
+          }
           @if (stickers().length === 0 && !loading()) {
             <div class="rounded-2xl border border-dashed border-[var(--sm-border)] p-12 text-center text-sm text-[var(--sm-text-muted)]">
               {{ i18n.t()['noStickers'] }}
             </div>
           } @else {
-            <div [class]="'grid gap-3 ' + gridColsClass()">
+            <div
+              #stickerGrid
+              (mousedown)="onGridMouseDown($event)"
+              [class]="'grid gap-3 ' + gridColsClass()"
+            >
               @for (st of stickers(); track st.id; let idx = $index) {
                 <div
-                  draggable="true"
+                  [attr.data-sticker-id]="st.id"
+                  [draggable]="!marqueeActive()"
                   (dragstart)="onStickerDragStart($event, st)"
+                  (dragend)="onStickerDragEnd()"
+                  (dragover)="onStickerDragOverCard($event, st)"
+                  (dragleave)="dragOverStickerId.set(null)"
+                  (drop)="onStickerDropOnCard($event, idx)"
                   (click)="onStickerClick(st, idx, $event)"
-                  [class]="selectedIds().has(st.id) ? 'border-[#168C69] ring-2 ring-[#168C69]/40 bg-[#168C69]/5' : 'border-[var(--sm-border)] bg-[var(--sm-surface)] hover:border-[#168C69]/60'"
+                  [class]="(selectedIds().has(st.id) ? 'border-[#168C69] ring-2 ring-[#168C69]/40 bg-[#168C69]/5 ' : 'border-[var(--sm-border)] bg-[var(--sm-surface)] hover:border-[#168C69]/60 ') + (dragOverStickerId() === st.id ? 'ring-2 ring-[#F4A261] scale-[1.03]' : '')"
                   class="group relative rounded-xl border p-2.5 cursor-pointer transition-all select-none"
                 >
                   <!-- Checkbox -->
@@ -496,6 +513,19 @@
         </div>
       </div>
     </div>
+  }
+
+  <!-- Marquee Ctrl+Drag Selection Box -->
+  @if (marqueeRect(); as mr) {
+    @if (mr.w > 5 || mr.h > 5) {
+      <div
+        class="fixed z-50 pointer-events-none border-2 border-[#168C69] bg-[#168C69]/20 rounded-md"
+        [style.left.px]="mr.x"
+        [style.top.px]="mr.y"
+        [style.width.px]="mr.w"
+        [style.height.px]="mr.h"
+      ></div>
+    }
   }
 
   <!-- Sticker Editor Modal -->

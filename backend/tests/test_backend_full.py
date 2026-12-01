@@ -210,3 +210,27 @@ def test_remove_stickers_from_pack(client):
     assert r2.json()["item_count"] == 1
     assert r2.json()["validation_status"] == "invalid"
     assert client.get("/api/stickers").json()["total"] == 4
+
+
+def test_category_reorder_preserves_order_in_pack_export(client):
+    files = [
+        ("files", (f"ord_{i}.png", make_synthetic_sticker(color=(20 + i * 60, 80, 140, 255)), "image/png"))
+        for i in range(3)
+    ]
+    imp = client.post("/api/stickers/import", files=files).json()
+    ids = [it["sticker_id"] for it in imp["items"]]
+
+    cats = client.get("/api/categories").json()
+    cat_id = cats[0]["id"]
+    client.post("/api/stickers/bulk-update", json={"sticker_ids": ids, "add_category_ids": [cat_id]})
+
+    reversed_ids = list(reversed(ids))
+    r_ord = client.post(f"/api/categories/{cat_id}/reorder", json={"sticker_ids": reversed_ids})
+    assert r_ord.status_code == 200
+
+    listed = client.get(f"/api/stickers?category_id={cat_id}&sort_by=category_order").json()
+    assert [s["id"] for s in listed["items"]] == reversed_ids
+
+    packs = client.post("/api/packs/auto-split", json={"category_id": cat_id}).json()
+    assert len(packs) == 1
+    assert [it["sticker_id"] for it in packs[0]["items"]] == reversed_ids

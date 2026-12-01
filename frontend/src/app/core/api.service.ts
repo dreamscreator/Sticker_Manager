@@ -78,6 +78,10 @@ export class ApiService {
     return this.http.delete(`/api/categories/${id}`);
   }
 
+  reorderCategoryStickers(categoryId: string, stickerIds: string[]): Observable<any> {
+    return this.http.post(`/api/categories/${categoryId}/reorder`, { sticker_ids: stickerIds });
+  }
+
   listSmartCollections(): Observable<any[]> {
     return this.http.get<any[]>('/api/smart-collections');
   }
