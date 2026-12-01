@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+:root {
+  --sm-primary: #168C69;
+  --sm-primary-dark: #075E54;
+  --sm-primary-light: #D7F5E8;
+  --sm-bg: #F7F9F8;
+  --sm-surface: #FFFFFF;
+  --sm-surface-alt: #EEF3F0;
+  --sm-border: #D9E2DD;
+  --sm-text: #17231E;
+  --sm-text-muted: #6B7C73;
+  --sm-accent: #F4A261;
+  --sm-error: #DC4848;
+}
+
+html.dark {
+  --sm-bg: #101714;
+  --sm-surface: #19231E;
+  --sm-surface-alt: #202D27;
+  --sm-border: #283830;
+  --sm-text: #F0F5F2;
+  --sm-text-muted: #8CA095;
+}
+
+body {
+  background-color: var(--sm-bg);
+  color: var(--sm-text);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Checkerboard transparency background for stickers */
+.sticker-checkerboard {
+  background-image:
+    linear-gradient(45deg, rgba(128, 128, 128, 0.08) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(128, 128, 128, 0.08) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(128, 128, 128, 0.08) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(128, 128, 128, 0.08) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(107, 124, 115, 0.35);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(22, 140, 105, 0.6);
+}

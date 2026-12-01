@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Angular
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+e2e/node_modules/
+e2e/playwright-report/
+e2e/test-results/
+
+# Android
+android-importer/.gradle/
+android-importer/build/
+android-importer/app/build/
+android-importer/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Storage & DB
+storage/originals/*
+!storage/originals/.gitkeep
+storage/thumbnails/*
+!storage/thumbnails/.gitkeep
+storage/previews/*
+!storage/previews/.gitkeep
+storage/exports/*
+!storage/exports/.gitkeep
+storage/models/*
+!storage/models/.gitkeep
+storage/backups/*
+!storage/backups/.gitkeep
+backend/storage/
+**/storage/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Environment
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp

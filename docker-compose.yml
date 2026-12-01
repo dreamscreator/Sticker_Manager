@@ -1,0 +1,29 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sticker-manager-backend
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - .env.example
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - STORAGE_DIR=/app/storage
+      - DATABASE_URL=sqlite:////app/storage/sticker_manager.db
+    volumes:
+      - ./storage:/app/storage
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sticker-manager-frontend
+    ports:
+      - "127.0.0.1:4200:80"
+    depends_on:
+      - backend
+    restart: unless-stopped

@@ -1,0 +1,479 @@
+<div class="h-screen flex flex-col overflow-hidden bg-[var(--sm-bg)] text-[var(--sm-text)]">
+  <!-- Top Bar -->
+  <header class="h-14 shrink-0 border-b border-[var(--sm-border)] bg-[var(--sm-surface)] px-4 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3 shrink-0">
+      <div class="w-9 h-9 rounded-xl bg-[#168C69] flex items-center justify-center text-white font-bold shadow-xs">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7l7-7V4a2 2 0 0 0-2-2z" />
+          <path d="M13 22v-6a2 2 0 0 1 2-2h5" />
+          <circle cx="9.5" cy="10.5" r="1" fill="currentColor" />
+          <circle cx="14.5" cy="10.5" r="1" fill="currentColor" />
+          <path d="M9.5 14c.8.8 4.2.8 5 0" />
+        </svg>
+      </div>
+      <div class="leading-tight hidden sm:block">
+        <div class="font-semibold text-sm tracking-tight">Sticker Manager</div>
+        <div class="text-[11px] text-[var(--sm-text-muted)]">{{ i18n.t()['appSubtitle'] }}</div>
+      </div>
+    </div>
+
+    <!-- Smart Search -->
+    <div class="flex-1 max-w-2xl relative">
+      <input
+        #searchInput
+        type="search"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        (keyup.enter)="page.set(1); loadStickers()"
+        [placeholder]="i18n.t()['searchPlaceholder']"
+        aria-label="Buscar stickers"
+        class="w-full pl-9 pr-20 py-2 rounded-xl border border-[var(--sm-border)] bg-[var(--sm-bg)] text-sm focus:outline-none focus:border-[#168C69]"
+      />
+      <span class="absolute left-3 top-2.5 text-[var(--sm-text-muted)] text-xs">🔍</span>
+      @if (searchQuery()) {
+        <button
+          (click)="searchQuery.set(''); page.set(1); loadStickers()"
+          class="absolute right-14 top-2 text-xs text-[var(--sm-text-muted)] hover:text-[var(--sm-text)]"
+        >✕</button>
+      }
+      <button
+        (click)="page.set(1); loadStickers()"
+        class="absolute right-1.5 top-1.5 px-2.5 py-1 rounded-lg bg-[#168C69] text-white text-xs font-medium hover:bg-[#075E54]"
+      >Ir</button>
+    </div>
+
+    <!-- Top Right Controls -->
+    <div class="flex items-center gap-2 shrink-0">
+      @if (activeJob()) {
+        <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#168C69]/15 text-[#168C69] text-xs font-medium">
+          <span class="animate-pulse">●</span>
+          IA: {{ activeJob()!.processed_items }}/{{ activeJob()!.total_items }}
+        </div>
+      }
+
+      <button
+        (click)="showImportModal.set(true)"
+        data-testid="import-btn"
+        class="px-3.5 py-2 rounded-xl bg-[#168C69] hover:bg-[#075E54] text-white text-xs font-semibold shadow-xs cursor-pointer"
+      >
+        {{ i18n.t()['importBtn'] }}
+      </button>
+
+      <button
+        (click)="i18n.toggle()"
+        title="Cambiar idioma / Switch language"
+        class="px-2.5 py-2 rounded-lg border border-[var(--sm-border)] text-xs font-medium hover:bg-[var(--sm-surface-alt)]"
+      >
+        {{ i18n.lang().toUpperCase() }}
+      </button>
+
+      <button
+        (click)="toggleTheme()"
+        title="Cambiar tema"
+        class="p-2 rounded-lg border border-[var(--sm-border)] text-xs hover:bg-[var(--sm-surface-alt)]"
+      >
+        {{ isDark() ? '☀️' : '🌙' }}
+      </button>
+
+      <button
+        (click)="selectSection('settings')"
+        title="Configuración"
+        class="p-2 rounded-lg border border-[var(--sm-border)] text-xs hover:bg-[var(--sm-surface-alt)]"
+      >
+        ⚙️
+      </button>
+
+      <button
+        (click)="showRightPanel.set(!showRightPanel())"
+        title="Mostrar/ocultar panel lateral"
+        class="p-2 rounded-lg border border-[var(--sm-border)] text-xs hover:bg-[var(--sm-surface-alt)]"
+      >
+        ◫
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex overflow-hidden">
+    <!-- Left Sidebar -->
+    <aside class="w-60 shrink-0 border-r border-[var(--sm-border)] bg-[var(--sm-surface)] overflow-y-auto p-3 space-y-5">
+      <div>
+        <div class="px-2.5 mb-1.5 text-[11px] font-semibold tracking-wider text-[var(--sm-text-muted)]">{{ i18n.t()['library'] }}</div>
+        <nav class="space-y-0.5 text-sm">
+          <button (click)="selectSection('all')" [class]="activeSection() === 'all' && !activeCategoryId() && !activePackId() ? 'bg-[var(--sm-surface-alt)] font-medium text-[#168C69]' : 'hover:bg-[var(--sm-surface-alt)]'" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left">
+            <span>🗂️</span><span>{{ i18n.t()['allStickers'] }}</span>
+          </button>
+          <button (click)="selectSection('favorites')" [class]="activeSection() === 'favorites' ? 'bg-[var(--sm-surface-alt)] font-medium text-[#168C69]' : 'hover:bg-[var(--sm-surface-alt)]'" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left">
+            <span>⭐</span><span>{{ i18n.t()['favorites'] }}</span>
+          </button>
+          <button (click)="selectSection('unclassified')" [class]="activeSection() === 'unclassified' ? 'bg-[var(--sm-surface-alt)] font-medium text-[#168C69]' : 'hover:bg-[var(--sm-surface-alt)]'" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left">
+            <span>✨</span><span>{{ i18n.t()['unclassified'] }}</span>
+          </button>
+          <button (click)="selectSection('pending_review')" [class]="activeSection() === 'pending_review' ? 'bg-[var(--sm-surface-alt)] font-medium text-[#168C69]' : 'hover:bg-[var(--sm-surface-alt)]'" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left">
+            <span>⏳</span><span>{{ i18n.t()['pendingReview'] }}</span>
+          </button>
+          <button (click)="selectSection('duplicates')" [class]="activeSection() === 'duplicates' ? 'bg-[var(--sm-surface-alt)] font-medium text-[#168C69]' : 'hover:bg-[var(--sm-surface-alt)]'" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left">
+            <span>📑</span><span>{{ i18n.t()['duplicates'] }}</span>
+          </button>
+          <button (click)="selectSection('animated')" [class]="activeSection() === 'animated' ? 'bg-[var(--sm-surface-alt)] font-medium text-[#168C69]' : 'hover:bg-[var(--sm-surface-alt)]'" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left">
+            <span>🎞️</span><span>{{ i18n.t()['animated'] }}</span>
+          </button>
+          <button (click)="selectSection('trash')" [class]="activeSection() === 'trash' ? 'bg-[var(--sm-surface-alt)] font-medium text-[#DC4848]' : 'hover:bg-[var(--sm-surface-alt)]'" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left">
+            <span>🗑️</span><span>{{ i18n.t()['trash'] }}</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Packs -->
+      <div>
+        <div class="px-2.5 mb-1.5 flex items-center justify-between">
+          <span class="text-[11px] font-semibold tracking-wider text-[var(--sm-text-muted)]">{{ i18n.t()['packs'] }}</span>
+          <button (click)="selectSection('packs')" class="text-[11px] text-[#168C69] hover:underline">Gestionar</button>
+        </div>
+        <div class="space-y-0.5 text-sm">
+          @for (p of packs(); track p.id) {
+            <button (click)="selectPackFilter(p.id)" [class]="activePackId() === p.id ? 'bg-[var(--sm-surface-alt)] font-medium text-[#168C69]' : 'hover:bg-[var(--sm-surface-alt)]'" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left">
+              <span class="truncate">📦 {{ p.name }}</span>
+              <span class="text-[11px] text-[var(--sm-text-muted)]">{{ p.item_count }}</span>
+            </button>
+          }
+          <button (click)="selectSection('packs')" class="w-full px-2.5 py-1.5 rounded-lg text-left text-xs text-[#168C69] hover:bg-[var(--sm-surface-alt)]">
+            {{ i18n.t()['newPack'] }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Categories (also Drag-and-Drop targets!) -->
+      <div>
+        <div class="px-2.5 mb-1.5 flex items-center justify-between">
+          <span class="text-[11px] font-semibold tracking-wider text-[var(--sm-text-muted)]">{{ i18n.t()['categories'] }}</span>
+          <button (click)="showNewCategoryModal.set(true)" class="text-[11px] text-[#168C69] hover:underline">{{ i18n.t()['newCategory'] }}</button>
+        </div>
+        <div class="space-y-0.5 text-sm">
+          @for (cat of categories(); track cat.id) {
+            @if (cat.sticker_count > 0 || !cat.is_system) {
+              <button
+                (click)="selectCategory(cat.id)"
+                (dragover)="$event.preventDefault()"
+                (drop)="onDropOnCategory($event, cat.id)"
+                [class]="activeCategoryId() === cat.id ? 'bg-[var(--sm-surface-alt)] font-medium text-[#168C69]' : 'hover:bg-[var(--sm-surface-alt)]'"
+                class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left"
+              >
+                <span class="truncate">{{ cat.icon }} {{ cat.name }}</span>
+                <span class="text-[11px] text-[var(--sm-text-muted)]">{{ cat.sticker_count }}</span>
+              </button>
+            }
+          }
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Content -->
+    <main
+      class="flex-1 overflow-y-auto relative"
+      (dragover)="$event.preventDefault(); dragOverZone.set(true)"
+      (dragleave)="dragOverZone.set(false)"
+      (drop)="onDropFiles($event)"
+    >
+      @if (dragOverZone()) {
+        <div class="absolute inset-3 z-30 rounded-2xl border-2 border-dashed border-[#168C69] bg-[#168C69]/15 flex items-center justify-center pointer-events-none">
+          <div class="text-center font-semibold text-[#168C69]">Suelta aquí tus stickers o archivos ZIP para importar</div>
+        </div>
+      }
+
+      @if (activeSection() === 'duplicates') {
+        <app-duplicates-view />
+      } @else if (activeSection() === 'packs') {
+        <app-packs-view [categories]="categories()" (packsChanged)="loadPacks()" />
+      } @else if (activeSection() === 'settings') {
+        <app-settings-view />
+      } @else {
+        <div class="p-4 space-y-4">
+          <!-- Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <h1 class="text-base font-semibold">
+                {{ activeCategoryId() ? 'Categoría' : activePackId() ? 'Paquete' : i18n.t()['allStickers'] }}
+              </h1>
+              <span class="text-xs text-[var(--sm-text-muted)]">
+                {{ totalStickers() }} {{ i18n.t()['elements'] }}
+                @if (selectedIds().size > 0) {
+                  · <strong class="text-[#168C69]">{{ selectedIds().size }} {{ i18n.t()['selected'] }}</strong>
+                }
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2 text-xs">
+              <select [ngModel]="formatFilter()" (ngModelChange)="formatFilter.set($event); loadStickers()" class="px-2.5 py-1.5 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface)]">
+                <option value="">Todos los formatos</option>
+                <option value="webp">WEBP</option>
+                <option value="png">PNG</option>
+                <option value="gif">GIF</option>
+                <option value="jpeg">JPEG</option>
+              </select>
+
+              <select [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event); loadStickers()" class="px-2.5 py-1.5 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface)]">
+                <option value="imported_at">Fecha de importación</option>
+                <option value="original_name">Nombre</option>
+                <option value="file_size">Tamaño</option>
+              </select>
+
+              <div class="flex rounded-lg border border-[var(--sm-border)] overflow-hidden bg-[var(--sm-surface)]">
+                <button (click)="gridSize.set('sm')" [class]="gridSize() === 'sm' ? 'bg-[#168C69] text-white' : ''" class="px-2 py-1.5">S</button>
+                <button (click)="gridSize.set('md')" [class]="gridSize() === 'md' ? 'bg-[#168C69] text-white' : ''" class="px-2 py-1.5">M</button>
+                <button (click)="gridSize.set('lg')" [class]="gridSize() === 'lg' ? 'bg-[#168C69] text-white' : ''" class="px-2 py-1.5">L</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bulk Action Bar -->
+          @if (selectedIds().size > 0) {
+            <div class="flex flex-wrap items-center gap-2 p-2.5 rounded-xl border border-[#168C69]/40 bg-[#168C69]/10 text-xs">
+              <span class="font-semibold text-[#168C69]">{{ selectedIds().size }} seleccionados</span>
+              <select [(ngModel)]="bulkCategoryId" (ngModelChange)="bulkAssignCategory($event)" class="px-2 py-1 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface)]">
+                <option value="">+ Asignar categoría...</option>
+                @for (c of categories(); track c.id) {
+                  <option [value]="c.id">{{ c.icon }} {{ c.name }}</option>
+                }
+              </select>
+              <select [(ngModel)]="bulkPackId" (ngModelChange)="addSelectedToPack($event)" class="px-2 py-1 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface)]">
+                <option value="">+ Añadir a paquete...</option>
+                @for (p of packs(); track p.id) {
+                  <option [value]="p.id">📦 {{ p.name }}</option>
+                }
+              </select>
+              <button (click)="bulkTrash()" class="px-2.5 py-1 rounded-lg bg-[#DC4848] text-white font-medium">
+                {{ activeSection() === 'trash' ? i18n.t()['deletePerm'] : i18n.t()['deleteTrash'] }}
+              </button>
+              <button (click)="clearSelection()" class="ml-auto px-2 py-1 rounded-lg hover:bg-[var(--sm-surface)]">ESC Limpiar</button>
+            </div>
+          }
+
+          <!-- Sticker Grid -->
+          @if (stickers().length === 0 && !loading()) {
+            <div class="rounded-2xl border border-dashed border-[var(--sm-border)] p-12 text-center text-sm text-[var(--sm-text-muted)]">
+              {{ i18n.t()['noStickers'] }}
+            </div>
+          } @else {
+            <div [class]="'grid gap-3 ' + gridColsClass()">
+              @for (st of stickers(); track st.id; let idx = $index) {
+                <div
+                  draggable="true"
+                  (dragstart)="onStickerDragStart($event, st)"
+                  (click)="onStickerClick(st, idx, $event)"
+                  [class]="selectedIds().has(st.id) ? 'border-[#168C69] ring-2 ring-[#168C69]/40 bg-[#168C69]/5' : 'border-[var(--sm-border)] bg-[var(--sm-surface)] hover:border-[#168C69]/60'"
+                  class="group relative rounded-xl border p-2.5 cursor-pointer transition-all select-none"
+                >
+                  <!-- Checkbox -->
+                  <input
+                    type="checkbox"
+                    [checked]="selectedIds().has(st.id)"
+                    (click)="toggleCheck(st.id, $event)"
+                    aria-label="Seleccionar sticker"
+                    class="absolute top-2 left-2 z-10 w-4 h-4 accent-[#168C69] opacity-0 group-hover:opacity-100 checked:opacity-100 transition-opacity"
+                  />
+
+                  <!-- Favorite & Animated badges -->
+                  <button
+                    (click)="toggleFavorite(st, $event)"
+                    [class]="st.is_favorite ? 'opacity-100 text-[#F4A261]' : 'opacity-0 group-hover:opacity-100 text-[var(--sm-text-muted)]'"
+                    class="absolute top-1.5 right-1.5 z-10 text-sm transition-opacity"
+                    title="Favorito"
+                  >
+                    {{ st.is_favorite ? '★' : '☆' }}
+                  </button>
+
+                  @if (st.is_animated) {
+                    <span class="absolute bottom-8 right-2 z-10 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-medium">GIF/ANIM</span>
+                  }
+
+                  <div class="aspect-square rounded-lg sticker-checkerboard flex items-center justify-center p-1.5 overflow-hidden">
+                    <img
+                      [src]="st.thumbnail_url"
+                      [alt]="st.custom_name || st.original_name"
+                      loading="lazy"
+                      class="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+
+                  <div class="mt-1.5 flex items-center justify-between gap-1 text-[11px]">
+                    <span class="truncate font-medium">{{ st.custom_name || st.original_name }}</span>
+                    @if (selectedIds().has(st.id)) {
+                      <span class="w-4 h-4 rounded-full bg-[#168C69] text-white flex items-center justify-center text-[10px] shrink-0">✓</span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Pagination -->
+            @if (totalStickers() > pageSize()) {
+              <div class="flex items-center justify-center gap-3 pt-4 text-xs">
+                <button (click)="prevPage()" [disabled]="page() <= 1" class="px-3 py-1.5 rounded-lg border border-[var(--sm-border)] disabled:opacity-40">← Anterior</button>
+                <span>Página {{ page() }}</span>
+                <button (click)="nextPage()" [disabled]="page() * pageSize() >= totalStickers()" class="px-3 py-1.5 rounded-lg border border-[var(--sm-border)] disabled:opacity-40">Siguiente →</button>
+              </div>
+            }
+          }
+        </div>
+      }
+    </main>
+
+    <!-- Right Inspector Panel -->
+    @if (showRightPanel() && activeSection() !== 'duplicates' && activeSection() !== 'packs' && activeSection() !== 'settings') {
+      <aside [style.width.px]="rightPanelWidth()" class="shrink-0 border-l border-[var(--sm-border)] bg-[var(--sm-surface)] overflow-y-auto p-4 space-y-4">
+        <div class="text-[11px] font-semibold tracking-wider text-[var(--sm-text-muted)]">{{ i18n.t()['preview'] }}</div>
+
+        @if (inspectedSticker(); as st) {
+          <div class="aspect-square rounded-xl border border-[var(--sm-border)] sticker-checkerboard flex items-center justify-center p-3">
+            <img [src]="st.preview_url" [alt]="st.original_name" class="max-h-full max-w-full object-contain" />
+          </div>
+
+          <div class="space-y-1">
+            <input
+              [(ngModel)]="editCustomName"
+              (blur)="saveInspectorDetails()"
+              class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-bg)] text-sm font-semibold"
+            />
+            <div class="text-[11px] text-[var(--sm-text-muted)]">
+              {{ st.format.toUpperCase() }} · {{ st.width }}×{{ st.height }} · {{ (st.file_size / 1024).toFixed(1) }} KB
+              @if (st.is_animated) { · {{ st.frame_count }} frames }
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-medium text-[var(--sm-text-muted)] mb-1.5">Categorías</div>
+            <div class="flex flex-wrap gap-1.5">
+              @for (c of st.categories; track c.id) {
+                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--sm-surface-alt)] text-xs" [title]="c.reason || ''">
+                  {{ c.icon }} {{ c.name }}
+                  @if (c.confidence !== null && c.confidence !== undefined && c.source !== 'manual') {
+                    <span class="text-[10px] text-[#168C69]">{{ (c.confidence * 100).toFixed(0) }}%</span>
+                  }
+                </span>
+              }
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-medium text-[var(--sm-text-muted)] mb-1">{{ i18n.t()['detectedText'] }}</div>
+            <textarea
+              [(ngModel)]="editOcrText"
+              (blur)="saveInspectorDetails()"
+              rows="2"
+              placeholder="Sin texto detectado..."
+              class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-bg)] text-xs"
+            ></textarea>
+          </div>
+
+          <div>
+            <div class="text-xs font-medium text-[var(--sm-text-muted)] mb-1">{{ i18n.t()['tags'] }}</div>
+            <div class="flex flex-wrap gap-1 mb-1.5">
+              @for (t of st.tags; track t.id) {
+                <span class="px-2 py-0.5 rounded-md bg-[#168C69]/15 text-[#168C69] text-[11px]">#{{ t.name }}</span>
+              }
+            </div>
+            <div class="flex gap-1">
+              <input [(ngModel)]="newTagInput" (keyup.enter)="addTagToInspected()" placeholder="Añadir etiqueta..." class="flex-1 px-2 py-1 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-bg)] text-xs" />
+              <button (click)="addTagToInspected()" class="px-2.5 py-1 rounded-lg bg-[var(--sm-surface-alt)] text-xs">+</button>
+            </div>
+          </div>
+
+          @if (st.ai_description) {
+            <div class="text-xs text-[var(--sm-text-muted)] bg-[var(--sm-surface-alt)] p-2.5 rounded-lg">
+              <strong class="text-[var(--sm-text)]">IA:</strong> {{ st.ai_description }}
+            </div>
+          }
+
+          <div class="space-y-2 pt-2 border-t border-[var(--sm-border)]">
+            <select [(ngModel)]="addPackTargetId" (ngModelChange)="addSelectedToPack($event)" class="w-full px-3 py-2 rounded-xl bg-[#168C69] text-white text-xs font-semibold cursor-pointer">
+              <option value="">{{ i18n.t()['addToPack'] }}...</option>
+              @for (p of packs(); track p.id) {
+                <option [value]="p.id" class="text-black bg-white">📦 {{ p.name }}</option>
+              }
+            </select>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <button (click)="editingSticker.set(st)" class="py-1.5 rounded-lg border border-[var(--sm-border)] hover:bg-[var(--sm-surface-alt)]">✏️ Editar</button>
+              <a [href]="st.original_url" download class="py-1.5 rounded-lg border border-[var(--sm-border)] text-center hover:bg-[var(--sm-surface-alt)]">⬇ Original</a>
+            </div>
+
+            @if (st.is_deleted) {
+              <button (click)="restoreInspected(st)" class="w-full py-1.5 rounded-lg bg-[#168C69]/20 text-[#168C69] text-xs font-medium">
+                {{ i18n.t()['restore'] }}
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="text-xs text-[var(--sm-text-muted)] py-8 text-center">
+            Selecciona un sticker para ver su vista previa, texto OCR, categorías y acciones.
+          </div>
+        }
+      </aside>
+    }
+  </div>
+
+  <!-- Import Modal -->
+  @if (showImportModal()) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+      <div class="w-full max-w-lg rounded-2xl border border-[var(--sm-border)] bg-[var(--sm-surface)] p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-semibold">Importar stickers</h3>
+          <button (click)="showImportModal.set(false)" class="text-sm">✕</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <label class="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-[#168C69] bg-[#168C69]/5 cursor-pointer hover:bg-[#168C69]/10">
+            <span class="text-xl mb-1">🖼️</span>
+            <span class="font-medium">Archivos o ZIP</span>
+            <span class="text-[var(--sm-text-muted)]">WEBP, PNG, JPG, GIF, ZIP</span>
+            <input type="file" multiple accept=".webp,.png,.jpg,.jpeg,.gif,.zip" (change)="onFilesSelected($event)" class="hidden" />
+          </label>
+
+          <label class="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-[var(--sm-border)] cursor-pointer hover:bg-[var(--sm-surface-alt)]">
+            <span class="text-xl mb-1">📁</span>
+            <span class="font-medium">Carpeta completa</span>
+            <span class="text-[var(--sm-text-muted)]">Importación recursiva</span>
+            <input type="file" webkitdirectory multiple (change)="onFilesSelected($event)" class="hidden" />
+          </label>
+        </div>
+
+        <div class="space-y-1.5 text-xs">
+          <label class="font-medium">O ruta de carpeta local (ej. Stickers copiados de WhatsApp):</label>
+          <div class="flex gap-2">
+            <input [(ngModel)]="localFolderPath" placeholder="C:\Users\...\WhatsApp Stickers" class="flex-1 px-3 py-2 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-bg)]" />
+            <button (click)="importLocalFolder()" class="px-3 py-2 rounded-lg bg-[#168C69] text-white font-medium">Importar</button>
+          </div>
+        </div>
+
+        @if (importStatusMsg()) {
+          <div class="p-2.5 rounded-lg bg-[var(--sm-surface-alt)] text-xs text-[#168C69]">{{ importStatusMsg() }}</div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- New Category Modal -->
+  @if (showNewCategoryModal()) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div class="w-full max-w-sm rounded-2xl border border-[var(--sm-border)] bg-[var(--sm-surface)] p-5 space-y-3">
+        <h3 class="font-semibold text-sm">Nueva categoría</h3>
+        <input [(ngModel)]="newCatName" placeholder="Nombre" class="w-full px-3 py-2 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-bg)] text-sm" />
+        <input [(ngModel)]="newCatIcon" placeholder="Emoji / Icono" class="w-full px-3 py-2 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-bg)] text-sm" />
+        <div class="flex justify-end gap-2">
+          <button (click)="showNewCategoryModal.set(false)" class="px-3 py-1.5 rounded-lg border border-[var(--sm-border)] text-xs">Cancelar</button>
+          <button (click)="createCategory()" class="px-4 py-1.5 rounded-lg bg-[#168C69] text-white text-xs font-medium">Crear</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Sticker Editor Modal -->
+  @if (editingSticker(); as est) {
+    <app-sticker-editor-modal
+      [sticker]="est"
+      (closed)="editingSticker.set(null)"
+      (saved)="editingSticker.set(null); loadStickers()"
+    />
+  }
+</div>

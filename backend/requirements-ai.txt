@@ -1,0 +1,6 @@
+# Optional Local AI & OCR dependencies (installable from UI / install script)
+rapidocr-onnxruntime>=1.2.3
+onnxruntime>=1.24.0
+open-clip-torch>=2.24.0
+torch>=2.4.0
+opencv-python-headless>=4.10.0
