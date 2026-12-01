@@ -99,6 +99,7 @@ export class AppComponent implements OnInit, OnDestroy {
   dragOverZone = signal(false);
   activeJob = signal<ProcessingJob | null>(null);
   bulkPackId = '';
+  bulkRemovePackId = '';
   bulkCategoryId = '';
   editOcrText = '';
   editCustomName = '';
@@ -350,6 +351,24 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadStickers();
       this.bulkPackId = '';
       this.addPackTargetId = '';
+    });
+  }
+
+  removeStickerFromPack(packId: string, stickerId: string) {
+    this.api.removeStickerFromPack(packId, stickerId).subscribe(() => {
+      this.loadPacks();
+      this.loadStickers();
+    });
+  }
+
+  removeSelectedFromPack(packId: string) {
+    const ids = Array.from(this.selectedIds());
+    if (!packId || ids.length === 0) return;
+    this.api.removeStickersFromPack(packId, ids).subscribe(() => {
+      this.bulkRemovePackId = '';
+      this.selectedIds.set(new Set());
+      this.loadPacks();
+      this.loadStickers();
     });
   }
 

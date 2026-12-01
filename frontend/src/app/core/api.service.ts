@@ -98,6 +98,14 @@ export class ApiService {
     return this.http.delete(`/api/packs/${id}`);
   }
 
+  removeStickerFromPack(packId: string, stickerId: string): Observable<StickerPack> {
+    return this.http.delete<StickerPack>(`/api/packs/${packId}/stickers/${stickerId}`);
+  }
+
+  removeStickersFromPack(packId: string, stickerIds: string[]): Observable<StickerPack> {
+    return this.http.post<StickerPack>(`/api/packs/${packId}/remove-stickers`, { sticker_ids: stickerIds });
+  }
+
   autoSplitPack(category_id: string, pack_prefix?: string): Observable<StickerPack[]> {
     return this.http.post<StickerPack[]>('/api/packs/auto-split', { category_id, pack_prefix });
   }

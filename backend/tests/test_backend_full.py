@@ -185,3 +185,28 @@ def test_import_more_than_1000_files_multipart(client):
     assert data["total_files"] == 1050
     assert data["imported_count"] == 1
     assert data["duplicate_count"] == 1049
+
+
+def test_remove_stickers_from_pack(client):
+    files = [
+        ("files", (f"rm_{i}.png", make_synthetic_sticker(color=(30 + i * 50, 120, 90, 255)), "image/png"))
+        for i in range(4)
+    ]
+    imp = client.post("/api/stickers/import", files=files).json()
+    ids = [it["sticker_id"] for it in imp["items"]]
+
+    pack = client.post("/api/packs", json={"name": "Remove Test", "sticker_ids": ids}).json()
+    assert pack["item_count"] == 4
+
+    # Remove single sticker
+    r1 = client.delete(f"/api/packs/{pack['id']}/stickers/{ids[0]}")
+    assert r1.status_code == 200
+    assert r1.json()["item_count"] == 3
+    assert r1.json()["validation_status"] == "valid"
+
+    # Bulk remove 2 stickers -> drops below 3 -> invalid pack, stickers still exist
+    r2 = client.post(f"/api/packs/{pack['id']}/remove-stickers", json={"sticker_ids": ids[1:3]})
+    assert r2.status_code == 200
+    assert r2.json()["item_count"] == 1
+    assert r2.json()["validation_status"] == "invalid"
+    assert client.get("/api/stickers").json()["total"] == 4

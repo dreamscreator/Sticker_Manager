@@ -242,6 +242,17 @@
                   <option [value]="p.id">📦 {{ p.name }}</option>
                 }
               </select>
+              <select [(ngModel)]="bulkRemovePackId" (ngModelChange)="removeSelectedFromPack($event)" class="px-2 py-1 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface)]">
+                <option value="">− Quitar de paquete...</option>
+                @for (p of packs(); track p.id) {
+                  <option [value]="p.id">📦 {{ p.name }}</option>
+                }
+              </select>
+              @if (activePackId(); as curPackId) {
+                <button (click)="removeSelectedFromPack(curPackId)" class="px-2.5 py-1 rounded-lg border border-[#F4A261] text-[#F4A261] font-medium hover:bg-[#F4A261]/10">
+                  Quitar de este paquete
+                </button>
+              }
               <button (click)="bulkTrash()" class="px-2.5 py-1 rounded-lg bg-[#DC4848] text-white font-medium">
                 {{ activeSection() === 'trash' ? i18n.t()['deletePerm'] : i18n.t()['deleteTrash'] }}
               </button>
@@ -382,6 +393,25 @@
           @if (st.ai_description) {
             <div class="text-xs text-[var(--sm-text-muted)] bg-[var(--sm-surface-alt)] p-2.5 rounded-lg">
               <strong class="text-[var(--sm-text)]">IA:</strong> {{ st.ai_description }}
+            </div>
+          }
+
+          @if (st.packs.length > 0) {
+            <div>
+              <div class="text-xs font-medium text-[var(--sm-text-muted)] mb-1.5">Paquetes</div>
+              <div class="flex flex-wrap gap-1.5">
+                @for (p of st.packs; track p.id) {
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[var(--sm-surface-alt)] text-xs">
+                    📦 {{ p.name }}
+                    <button
+                      (click)="removeStickerFromPack(p.id, st.id)"
+                      title="Quitar de este paquete"
+                      aria-label="Quitar de este paquete"
+                      class="text-[#DC4848] hover:font-bold leading-none cursor-pointer"
+                    >✕</button>
+                  </span>
+                }
+              </div>
             </div>
           }
 

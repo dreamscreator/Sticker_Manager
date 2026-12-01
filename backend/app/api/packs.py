@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.serializers import pack_to_response
@@ -100,6 +101,63 @@ def delete_pack(pack_id: str, db: Session = Depends(get_db)):
     db.delete(pack)
     db.commit()
     return {"deleted": True}
+
+
+class PackStickersRequest(BaseModel):
+    sticker_ids: list[str]
+
+
+@router.delete("/api/packs/{pack_id}/stickers/{sticker_id}", response_model=PackResponse)
+def remove_sticker_from_pack(pack_id: str, sticker_id: str, db: Session = Depends(get_db)):
+    pack = db.query(StickerPack).filter(StickerPack.id == pack_id).first()
+    if not pack:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pack not found")
+    deleted = (
+        db.query(StickerPackItem)
+        .filter(StickerPackItem.pack_id == pack.id, StickerPackItem.sticker_id == sticker_id)
+        .delete(synchronize_session=False)
+    )
+    if deleted:
+        remaining = (
+            db.query(StickerPackItem)
+            .filter(StickerPackItem.pack_id == pack.id)
+            .order_by(StickerPackItem.position.asc())
+            .all()
+        )
+        for pos, item in enumerate(remaining):
+            item.position = pos
+        pack.version += 1
+    db.flush()
+    validate_pack(db, pack)
+    db.refresh(pack)
+    return pack_to_response(pack)
+
+
+@router.post("/api/packs/{pack_id}/remove-stickers", response_model=PackResponse)
+def remove_stickers_from_pack(pack_id: str, req: PackStickersRequest, db: Session = Depends(get_db)):
+    pack = db.query(StickerPack).filter(StickerPack.id == pack_id).first()
+    if not pack:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pack not found")
+    if req.sticker_ids:
+        deleted = (
+            db.query(StickerPackItem)
+            .filter(StickerPackItem.pack_id == pack.id, StickerPackItem.sticker_id.in_(req.sticker_ids))
+            .delete(synchronize_session=False)
+        )
+        if deleted:
+            remaining = (
+                db.query(StickerPackItem)
+                .filter(StickerPackItem.pack_id == pack.id)
+                .order_by(StickerPackItem.position.asc())
+                .all()
+            )
+            for pos, item in enumerate(remaining):
+                item.position = pos
+            pack.version += 1
+    db.flush()
+    validate_pack(db, pack)
+    db.refresh(pack)
+    return pack_to_response(pack)
 
 
 @router.post("/api/packs/{pack_id}/validate", response_model=PackValidationResponse)
